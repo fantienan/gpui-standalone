@@ -1172,12 +1172,42 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
+    /// Windows：由其他图形设备渲染、可由 D3D11 渲染器直接采样的 DXGI 共享纹理。
+    #[cfg(target_os = "windows")]
+    pub dxgi_shared_texture: Option<DxgiSharedTexture>,
 }
 
 impl From<PaintSurface> for Primitive {
     fn from(surface: PaintSurface) -> Self {
         Primitive::Surface(surface)
     }
+}
+
+/// 由其他图形设备渲染、可被 Windows 窗口渲染器直接采样的 DXGI 共享纹理。
+///
+/// `handle` 是 `ID3D12Resource::CreateSharedHandle` 等调用得到的 NT 句柄，由生产方持有并在
+/// 其生命周期内保持有效；GPUI 只借用它打开纹理，不负责关闭句柄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DxgiSharedTexture {
+    /// 共享纹理的 NT 句柄。
+    pub handle: u64,
+    /// `DXGI_FORMAT` 的数值。
+    pub format: u32,
+    /// 纹理宽度（像素）。
+    pub width: u32,
+    /// 纹理高度（像素）。
+    pub height: u32,
+    /// 生产方写完纹理后 signal 的共享 fence；为 `None` 时表示生产方已完成 CPU 侧交接。
+    pub producer_sync: Option<DxgiSharedFence>,
+}
+
+/// 生产方完成共享纹理写入后 signal 的共享 fence。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DxgiSharedFence {
+    /// 共享 fence 的 NT 句柄。
+    pub handle: u64,
+    /// 要等待的 fence 值。
+    pub value: u64,
 }
 
 /// Where a platform view shows through the scene.

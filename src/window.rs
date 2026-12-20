@@ -6051,6 +6051,27 @@ impl Window {
         });
     }
 
+    /// Paint a DXGI shared texture into the scene for the next frame at the current z-index.
+    ///
+    /// `texture.handle` must be an NT shared handle exported by the producing device, and must
+    /// stay valid until the renderer has consumed the frame. This method should only be called
+    /// as part of the paint phase of element drawing.
+    #[cfg(target_os = "windows")]
+    pub fn paint_surface(&mut self, bounds: Bounds<Pixels>, texture: crate::DxgiSharedTexture) {
+        use crate::PaintSurface;
+
+        self.invalidator.debug_assert_paint();
+
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        self.next_frame.scene.insert_primitive(PaintSurface {
+            order: 0,
+            bounds,
+            content_mask,
+            dxgi_shared_texture: Some(texture),
+        });
+    }
+
     /// Removes an image from the sprite atlas.
     pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
         self.image_atlas_cache.request_drop(
